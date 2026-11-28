@@ -17,7 +17,8 @@
 #   label <key> <label>            Add a label
 #   epics                          Open epics (jira) / open milestones (github): [{key,title}]
 #   set-parent <key> <epic>        Link to an epic (jira) / set milestone (github)
-#   board-add <key>                Move onto JIRA_BOARD_ID if set (no-op otherwise)
+#   board-add <key>                Jira: move onto JIRA_BOARD_ID. GitHub: add to the GH_PROJECT_* board.
+#                                  No-op when neither is configured.
 #   attachments <key> <dir>        Download image attachments; prints the local paths
 set -euo pipefail
 # shellcheck source=../lib/lib.sh
@@ -279,7 +280,9 @@ gh_transition() {
   local key="$1" status="$2" label old issue
   if [ "$(aw_slug "$status")" = "$(aw_slug "$STATUS_DONE")" ]; then
     gh api -X PATCH "repos/$REPO_SLUG/issues/$key" -f state=closed >/dev/null
-    echo "closed #$key"; return
+    echo "closed #$key"
+    gh_board_move "$key" "$status"
+    return
   fi
   label="status:$(aw_slug "$status")"
   gh_ensure_label "$label" "0e8a16"
@@ -292,6 +295,75 @@ gh_transition() {
     gh api -X PATCH "repos/$REPO_SLUG/issues/$key" -f state=open >/dev/null
   fi
   echo "moved #$key to $status ($label)"
+  gh_board_move "$key" "$status"
+}
+
+# --- GitHub Projects board (optional) -------------------------------------------------
+# Labels stay the source of truth; the board follows them. Set GH_PROJECT_OWNER and
+# GH_PROJECT_NUMBER to turn this on. `gh project` goes through GraphQL and needs the `project`
+# token scope, so every board step is best effort: a failure prints a warning and never fails the
+# label change that triggered it.
+gh_board_enabled() { [ -n "${GH_PROJECT_OWNER:-}" ] && [ -n "${GH_PROJECT_NUMBER:-}" ]; }
+
+gh_board_warn() {
+  local msg="$1" out="${2:-}"
+  if grep -qi "scope" <<<"$out"; then msg="$msg: the gh login lacks the project scope. Run: gh auth refresh -s project"; fi
+  echo "board: $msg (labels are unaffected)" >&2
+}
+
+# The board column for a workflow status: BOARD_COLUMN_<STATUS> when set, else the status itself.
+gh_board_column() {
+  local s; s="$(aw_slug "$1")"
+  if [ "$s" = "$(aw_slug "$STATUS_IN_PROGRESS")" ] && [ -n "${BOARD_COLUMN_IN_PROGRESS:-}" ]; then echo "$BOARD_COLUMN_IN_PROGRESS"
+  elif [ "$s" = "$(aw_slug "$STATUS_REVIEW")" ] && [ -n "${BOARD_COLUMN_REVIEW:-}" ]; then echo "$BOARD_COLUMN_REVIEW"
+  elif [ "$s" = "$(aw_slug "$STATUS_QA")" ] && [ -n "${BOARD_COLUMN_QA:-}" ]; then echo "$BOARD_COLUMN_QA"
+  elif [ "$s" = "$(aw_slug "$STATUS_DONE")" ] && [ -n "${BOARD_COLUMN_DONE:-}" ]; then echo "$BOARD_COLUMN_DONE"
+  else echo "$1"; fi
+}
+
+# Add the issue to the board (idempotent) and print its item id.
+gh_board_item() {
+  gh project item-add "$GH_PROJECT_NUMBER" --owner "$GH_PROJECT_OWNER" \
+    --url "https://github.com/$REPO_SLUG/issues/$1" --format json --jq .id
+}
+
+gh_board_add() {
+  local key="$1" out
+  gh_board_enabled || { echo "no board configured for github (GH_PROJECT_NUMBER empty) — skipped"; return 0; }
+  if out="$(gh_board_item "$key" 2>&1)" && [ -n "$out" ]; then
+    echo "added #$key to project $GH_PROJECT_OWNER/$GH_PROJECT_NUMBER"
+  else
+    gh_board_warn "couldn't add #$key to project $GH_PROJECT_OWNER/$GH_PROJECT_NUMBER" "$out"
+  fi
+  return 0
+}
+
+gh_board_move() {
+  local key="$1" column item pid fields fid oid out field="${GH_PROJECT_STATUS_FIELD:-Status}"
+  gh_board_enabled || return 0
+  column="$(gh_board_column "$2")"
+  if ! item="$(gh_board_item "$key" 2>&1)" || [ -z "$item" ]; then
+    gh_board_warn "couldn't add #$key to project $GH_PROJECT_OWNER/$GH_PROJECT_NUMBER" "$item"; return 0
+  fi
+  if ! pid="$(gh project view "$GH_PROJECT_NUMBER" --owner "$GH_PROJECT_OWNER" --format json --jq .id 2>&1)" ||
+     ! fields="$(gh project field-list "$GH_PROJECT_NUMBER" --owner "$GH_PROJECT_OWNER" --format json 2>&1)"; then
+    gh_board_warn "couldn't read project $GH_PROJECT_OWNER/$GH_PROJECT_NUMBER" "$pid $fields"; return 0
+  fi
+  fid="$(jq -r --arg f "$field" '[.fields[] | select((.name|ascii_downcase) == ($f|ascii_downcase))][0].id // empty' <<<"$fields")"
+  [ -n "$fid" ] || { gh_board_warn "project has no \"$field\" field (set GH_PROJECT_STATUS_FIELD)"; return 0; }
+  oid="$(jq -r --arg f "$field" --arg c "$column" '
+    def norm: ascii_downcase | gsub("[^a-z0-9]+"; "");
+    [.fields[] | select((.name|ascii_downcase) == ($f|ascii_downcase)) | .options[]? | select((.name|norm) == ($c|norm))][0].id // empty' <<<"$fields")"
+  if [ -z "$oid" ]; then
+    gh_board_warn "no \"$column\" column in \"$field\" (columns: $(jq -r --arg f "$field" '[.fields[] | select((.name|ascii_downcase) == ($f|ascii_downcase)) | .options[]?.name] | join(", ")' <<<"$fields")). Map it with BOARD_COLUMN_*"
+    return 0
+  fi
+  if out="$(gh project item-edit --id "$item" --project-id "$pid" --field-id "$fid" --single-select-option-id "$oid" 2>&1)"; then
+    echo "board: #$key -> $column"
+  else
+    gh_board_warn "couldn't move #$key to \"$column\"" "$out"
+  fi
+  return 0
 }
 
 gh_comment() {
@@ -362,7 +434,7 @@ case "$cmd" in
   label) "${p}_label" "$("${p}_key" "${1:?ticket required}")" "${2:?label required}" ;;
   epics) "${p}_epics" ;;
   set-parent) "${p}_set_parent" "$("${p}_key" "${1:?ticket required}")" "${2:?epic required}" ;;
-  board-add) if [ "$p" = jira ]; then jira_board_add "$(jira_key "${1:?ticket required}")"; else echo "no board for github — skipped"; fi ;;
+  board-add) if [ "$p" = jira ]; then jira_board_add "$(jira_key "${1:?ticket required}")"; else gh_board_add "$(gh_key "${1:?ticket required}")"; fi ;;
   attachments) "${p}_attachments" "$("${p}_key" "${1:?ticket required}")" "${2:?directory required}" ;;
   ""|-h|--help|help) sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
   *) aw_die "unknown command '$cmd' (run with --help)" ;;

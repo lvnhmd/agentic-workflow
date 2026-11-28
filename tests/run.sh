@@ -265,7 +265,13 @@ cat > "$STUB/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "gh $*" >> "$STUB_LOG"
 args="$*"
+if [ -n "${GH_FAIL_PROJECT:-}" ] && [ "$1" = project ]; then
+  echo "error: your authentication token is missing required scopes [read:project]" >&2; exit 1
+fi
 case "$args" in
+  "project item-add 1 --owner acme --url https://github.com/acme/widgets/issues/12 --format json --jq .id") echo 'PVTI_12' ;;
+  "project view 1 --owner acme --format json --jq .id") echo 'PVT_1' ;;
+  "project field-list 1 --owner acme --format json") echo '{"fields":[{"id":"F_title","name":"Title","type":"ProjectV2Field"},{"id":"F_status","name":"Status","type":"ProjectV2SingleSelectField","options":[{"id":"o_todo","name":"To Do"},{"id":"o_prog","name":"In progress"},{"id":"o_rev","name":"In review"},{"id":"o_qa","name":"QA"},{"id":"o_done","name":"Done"}]}]}' ;;
   "api repos/acme/widgets/issues/12") echo '{"number":12,"title":"Login bug","body":"steps","state":"open","labels":[{"name":"bug"},{"name":"status:in-progress"}],"assignees":[],"html_url":"https://github.com/acme/widgets/issues/12","milestone":null}' ;;
   "api repos/acme/widgets/issues/12/comments --paginate") echo '[{"user":{"login":"ana"},"created_at":"t","body":"repro attached"},{"user":{"login":"me"},"created_at":"t2","body":"fixed _Actioned by Claude Code_"}]' ;;
   "run list"*) echo '[{"databaseId":5,"workflowName":"CI","status":"completed","conclusion":"failure","url":"u","headSha":"abc","createdAt":"t"},{"databaseId":4,"workflowName":"Old","status":"completed","conclusion":"success","url":"u","headSha":"old","createdAt":"t"}]' ;;
@@ -286,6 +292,26 @@ check "github adapter never uses GraphQL-backed gh issue commands" '! grep -nE "
 check "github Done closes the issue" 'grep -q "gh api -X PATCH repos/acme/widgets/issues/12 -f state=closed" "$STUB_LOG"'
 : > "$STUB_LOG"; TG transition 12 Review >/dev/null
 check "github status change swaps status labels" 'grep -q "DELETE repos/acme/widgets/issues/12/labels/status%3Ain-progress" "$STUB_LOG" && grep -q "labels\[\]=status:review" "$STUB_LOG"'
+: > "$STUB_LOG"; TG transition 12 Review >/dev/null; TG board-add 12 >/dev/null
+check "github board sync is off until GH_PROJECT_* is set" '! grep -q "gh project" "$STUB_LOG"'
+check "board-add without a board says so" 'TG board-add 12 | grep -q "no board configured"'
+sed -i.bak -e 's/^GH_PROJECT_OWNER=.*/GH_PROJECT_OWNER="acme"/' -e 's/^GH_PROJECT_NUMBER=.*/GH_PROJECT_NUMBER="1"/' \
+  -e 's/^BOARD_COLUMN_REVIEW=.*/BOARD_COLUMN_REVIEW="In review"/' "$G/.claude/workflow.env"
+: > "$STUB_LOG"; out="$(TG transition 12 Review 2>&1)"
+check "github transition moves the card to the mapped column" 'grep -q "gh project item-edit --id PVTI_12 --project-id PVT_1 --field-id F_status --single-select-option-id o_rev" "$STUB_LOG" && grep -q "board: #12 -> In review" <<<"$out"'
+check "labels still change when the board is on" 'grep -q "labels\[\]=status:review" "$STUB_LOG"'
+: > "$STUB_LOG"; TG transition 12 "In Progress" >/dev/null 2>&1
+check "unmapped status matches a column ignoring case and spacing" 'grep -q "single-select-option-id o_prog" "$STUB_LOG"'
+: > "$STUB_LOG"; TG transition 12 Done >/dev/null 2>&1
+check "Done closes the issue and moves the card to Done" 'grep -q "state=closed" "$STUB_LOG" && grep -q "single-select-option-id o_done" "$STUB_LOG"'
+: > "$STUB_LOG"; out="$(TG transition 12 "Ready for Testing" 2>&1)"; rc=$?
+check "a status with no column warns, lists the columns and still succeeds" '[ $rc -eq 0 ] && grep -q "no \"Ready for Testing\" column" <<<"$out" && grep -q "In review, QA" <<<"$out" && ! grep -q "item-edit" "$STUB_LOG"'
+check "board-add puts the issue on the board" 'TG board-add 12 | grep -q "added #12 to project acme/1"'
+out="$(GH_FAIL_PROJECT=1 TG transition 12 Review 2>&1)"; rc=$?
+check "missing project scope warns with the fix and never fails the transition" '[ $rc -eq 0 ] && grep -q "gh auth refresh -s project" <<<"$out" && grep -q "moved #12 to Review" <<<"$out"'
+out="$(GH_FAIL_PROJECT=1 TG board-add 12 2>&1)"; rc=$?
+check "board-add with no project scope warns and exits 0" '[ $rc -eq 0 ] && grep -q "gh auth refresh -s project" <<<"$out"'
+check "workflow.env template declares the GitHub board keys" 'for k in GH_PROJECT_OWNER GH_PROJECT_NUMBER GH_PROJECT_STATUS_FIELD BOARD_COLUMN_IN_PROGRESS BOARD_COLUMN_REVIEW BOARD_COLUMN_QA BOARD_COLUMN_DONE; do grep -q "^$k=" "$PL/project-template/dot-claude/workflow.env" || exit 1; done'
 s="$(CG status abc-1)"
 check "ci status keeps only the head commit's runs, with failed jobs" 'jq -e "length == 1 and .[0].failed_jobs[0].id == \"77\"" <<<"$s" >/dev/null'
 (cd "$G" && sed -i.bak 's/^CI_PROVIDER=.*/CI_PROVIDER="none"/' .claude/workflow.env && bash "$PL/bin/aw-ci" status >/dev/null 2>&1); rc=$?

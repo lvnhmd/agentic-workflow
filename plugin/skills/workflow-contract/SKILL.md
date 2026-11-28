@@ -48,6 +48,11 @@ names, formatter commands, dev command and app URL. Developer secrets live in th
 (see `.env.workflow.example`). Read a value with `aw-config <KEY>`; never print `.env`. `/doctor` checks
 the whole setup (tools, credentials, tracker statuses, CI access, hooks) when something seems off.
 
+With `TRACKER=github` and `GH_PROJECT_NUMBER` set, `aw-tracker transition` also moves the issue's card on
+that GitHub Projects board (and `board-add` puts it there). The `status:*` label is the record; the board
+follows it. If a card can't move (usually a missing `project` scope), say so with the fix
+(`gh auth refresh -s project`) and carry on. Never call `gh project` yourself.
+
 ## ADR Reading Policy
 
 Start with `docs/architecture/`. It describes the system as it is today, and it wins over anything

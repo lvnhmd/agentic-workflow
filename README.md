@@ -99,6 +99,7 @@ project**, and CI access.
 | Setting | Purpose |
 | ------- | ------- |
 | `TRACKER`, `TICKET_PREFIX`, `JIRA_BOARD_ID` | Jira or GitHub Issues; bare numbers become `ABC-42` |
+| `GH_PROJECT_OWNER`, `GH_PROJECT_NUMBER`, `GH_PROJECT_STATUS_FIELD`, `BOARD_COLUMN_*` | Optional GitHub Projects board. Each status change also moves the card; `BOARD_COLUMN_*` maps a status to a differently named column. Needs `gh auth refresh -s project`. A board failure only warns: labels stay the source of truth |
 | `STATUS_IN_PROGRESS` / `_REVIEW` / `_QA` / `_DONE` | Your tracker's status names (GitHub: `status:*` labels; Done closes the issue) |
 | `CI_PROVIDER` | `github`, `circleci` or `none` |
 | `DEFAULT_BRANCH`, `PROTECTED_BRANCHES` | Used by hooks and commands |
