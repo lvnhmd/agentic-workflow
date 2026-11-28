@@ -135,6 +135,13 @@ if [ "$OFFLINE" -eq 0 ] && [ -f "$AW_ROOT/.claude/workflow.env" ]; then
       record ok "gh auth" "$(gh api user --jq .login 2>/dev/null || echo logged in)"
       if [ -n "${REPO_SLUG:-}" ] && gh repo view "$REPO_SLUG" --json name >/dev/null 2>&1; then record ok "GitHub repo" "$REPO_SLUG reachable"
       else record fail "GitHub repo" "can't read $REPO_SLUG with your gh login"; fi
+      if [ "$TRACKER" = github ] && [ -n "${GH_PROJECT_NUMBER:-}" ]; then
+        if gh project view "$GH_PROJECT_NUMBER" --owner "${GH_PROJECT_OWNER:-}" --format json >/dev/null 2>&1; then
+          record ok "GitHub board" "project ${GH_PROJECT_OWNER:-}/$GH_PROJECT_NUMBER reachable"
+        else
+          record warn "GitHub board" "can't read project ${GH_PROJECT_OWNER:-}/$GH_PROJECT_NUMBER — cards won't move. Run: gh auth refresh -s project"
+        fi
+      fi
     else
       record fail "gh auth" "run: gh auth login"
     fi
