@@ -311,7 +311,16 @@ out="$(GH_FAIL_PROJECT=1 TG transition 12 Review 2>&1)"; rc=$?
 check "missing project scope warns with the fix and never fails the transition" '[ $rc -eq 0 ] && grep -q "gh auth refresh -s project" <<<"$out" && grep -q "moved #12 to Review" <<<"$out"'
 out="$(GH_FAIL_PROJECT=1 TG board-add 12 2>&1)"; rc=$?
 check "board-add with no project scope warns and exits 0" '[ $rc -eq 0 ] && grep -q "gh auth refresh -s project" <<<"$out"'
-check "workflow.env template declares the GitHub board keys" 'for k in GH_PROJECT_OWNER GH_PROJECT_NUMBER GH_PROJECT_STATUS_FIELD BOARD_COLUMN_IN_PROGRESS BOARD_COLUMN_REVIEW BOARD_COLUMN_QA BOARD_COLUMN_DONE; do grep -q "^$k=" "$PL/project-template/dot-claude/workflow.env" || exit 1; done'
+sed -i.bak -e 's/^STATUS_READY=.*/STATUS_READY="To Do"/' "$G/.claude/workflow.env"
+: > "$STUB_LOG"; TG transition 12 "To Do" >/dev/null 2>&1
+check "STATUS_READY moves the card to the To Do column" 'grep -q "single-select-option-id o_todo" "$STUB_LOG" && grep -q "labels\[\]=status:to-do" "$STUB_LOG"'
+check "AFTER_MERGE defaults to close" '[ "$(cd "$G" && bash "$PL/bin/aw-config" AFTER_MERGE)" = close ]'
+check "/pr writes Refs instead of Closes when AFTER_MERGE is qa" 'grep -q "AFTER_MERGE" "$PL/commands/pr.md" && grep -q "Refs #<n>" "$PL/commands/pr.md"'
+check "/main moves a merged Review ticket to QA only under AFTER_MERGE=qa" 'grep -q "AFTER_MERGE" "$PL/commands/main.md" && grep -q "STATUS_QA" "$PL/commands/main.md" && grep -q "Bash(aw-tracker:\*)" "$PL/commands/main.md"'
+check "/refine moves a ready ticket to STATUS_READY" 'grep -q "aw-config STATUS_READY" "$PL/commands/refine.md"'
+check "/address-review takes the QA route under AFTER_MERGE=qa" 'grep -q "AFTER_MERGE" "$PL/commands/address-review.md"'
+check "workflow.env template declares STATUS_READY and AFTER_MERGE" 'grep -q "^STATUS_READY=" "$PL/project-template/dot-claude/workflow.env" && grep -q "^AFTER_MERGE=\"close\"" "$PL/project-template/dot-claude/workflow.env"'
+check "workflow.env template declares the GitHub board keys" 'for k in GH_PROJECT_OWNER GH_PROJECT_NUMBER GH_PROJECT_STATUS_FIELD BOARD_COLUMN_READY BOARD_COLUMN_IN_PROGRESS BOARD_COLUMN_REVIEW BOARD_COLUMN_QA BOARD_COLUMN_DONE; do grep -q "^$k=" "$PL/project-template/dot-claude/workflow.env" || exit 1; done'
 s="$(CG status abc-1)"
 check "ci status keeps only the head commit's runs, with failed jobs" 'jq -e "length == 1 and .[0].failed_jobs[0].id == \"77\"" <<<"$s" >/dev/null'
 (cd "$G" && sed -i.bak 's/^CI_PROVIDER=.*/CI_PROVIDER="none"/' .claude/workflow.env && bash "$PL/bin/aw-ci" status >/dev/null 2>&1); rc=$?

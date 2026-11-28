@@ -53,6 +53,12 @@ that GitHub Projects board (and `board-add` puts it there). The `status:*` label
 follows it. If a card can't move (usually a missing `project` scope), say so with the fix
 (`gh auth refresh -s project`) and carry on. Never call `gh project` yourself.
 
+Two optional keys shape the ends of the flow. `STATUS_READY` (e.g. "To Do") is where `/refine` puts a
+ticket once its acceptance criteria are testable and nothing is left open. `AFTER_MERGE="qa"` keeps a
+merged ticket open: PRs say `Refs #<n>` instead of `Closes #<n>`, the merge moves the ticket to
+`STATUS_QA` (`/address-review` when it merges, `/main` when the merge happened elsewhere), and a person
+closes it after checking the change where it runs.
+
 ## ADR Reading Policy
 
 Start with `docs/architecture/`. It describes the system as it is today, and it wins over anything

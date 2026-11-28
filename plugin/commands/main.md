@@ -1,6 +1,6 @@
 ---
 description: Switch to the default branch and pull; delete the previous feature branch only when that's safe.
-allowed-tools: Bash(git status:*), Bash(git branch:*), Bash(git checkout:*), Bash(git switch:*), Bash(git pull:*), Bash(git log:*), Bash(git rev-parse:*), Bash(grep:*)
+allowed-tools: Bash(git status:*), Bash(git branch:*), Bash(git checkout:*), Bash(git switch:*), Bash(git pull:*), Bash(git log:*), Bash(git rev-parse:*), Bash(grep:*), Bash(aw-config:*), Bash(aw-tracker:*), Bash(gh api:*)
 ---
 
 ## Context
@@ -25,4 +25,11 @@ Follow this decision tree exactly. `<default>` is the default branch above.
    - **Unpushed commits** → ask: "`<branch>` holds commits that exist nowhere else. Remove it and lose them, or keep it?" Delete:
      switch, pull, `git branch -D <branch>`. Keep: switch and pull only.
 
-End with one line: the branch you're on, whether anything was deleted, and whether the pull succeeded.
+4. **Merged ticket to QA.** Only when `aw-config AFTER_MERGE` is `qa`, the branch you left isn't a `chore/`
+   branch, and its PR merged:
+   `R=$(aw-config REPO_SLUG); gh api "repos/$R/pulls?head=${R%%/*}:<branch>&state=closed" --jq '[.[] | select(.merged_at)] | length'`
+   is non-zero. Then `KEY=$(aw-tracker from-branch <branch>)`, and if `aw-tracker get "$KEY"` shows
+   its status is still Review (`aw-config STATUS_REVIEW`), run
+   `aw-tracker transition "$KEY" "$(aw-config STATUS_QA)"`. A ticket anywhere else is left alone.
+
+End with one line: the branch you're on, whether a ticket moved to QA, whether anything was deleted, and whether the pull succeeded.

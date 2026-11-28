@@ -84,4 +84,20 @@ Write it to a temp file and post it (attribution is appended automatically):
 aw-tracker comment "$TICKET_KEY" /tmp/refinement-$TICKET_KEY.md
 ```
 
-Confirm it posted, then ask: "Refinement posted — anything to adjust before we plan the implementation?"
+Confirm it posted.
+
+## 8. Ready to pick up?
+
+If `aw-config STATUS_READY` is set, move the ticket there only when both hold:
+
+- every acceptance criterion is testable, written the way the project's CLAUDE.md asks, and
+- "Clarifications needed" and "Open questions before implementation" are empty or answered.
+
+```bash
+aw-tracker transition "$TICKET_KEY" "$(aw-config STATUS_READY)"
+```
+
+Don't move a ticket backwards: if it is already in progress or later, leave it. If it isn't ready,
+say what keeps it out, in one line per gap, and leave it where it is.
+
+Then ask: "Refinement posted — anything to adjust before we plan the implementation?"

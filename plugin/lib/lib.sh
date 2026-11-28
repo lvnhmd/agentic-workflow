@@ -46,6 +46,8 @@ aw_load_config() {
   : "${STATUS_REVIEW:=Review}"
   : "${STATUS_QA:=Ready for Testing}"
   : "${STATUS_DONE:=Done}"
+  : "${STATUS_READY:=}"
+  : "${AFTER_MERGE:=close}"
 }
 
 aw_require() {

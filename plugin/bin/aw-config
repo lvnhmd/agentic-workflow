@@ -20,7 +20,7 @@ case "${1:-}" in
     grep -oE '^[A-Z_][A-Z0-9_]*=' "$AW_ROOT/.claude/workflow.env" | tr -d '=' | while read -r k; do
       printf '%s=%s\n' "$k" "${!k-}"
     done
-    for k in DEFAULT_BRANCH TRACKER CI_PROVIDER ATTRIBUTION STATUS_IN_PROGRESS STATUS_REVIEW STATUS_QA STATUS_DONE; do
+    for k in DEFAULT_BRANCH TRACKER CI_PROVIDER ATTRIBUTION STATUS_IN_PROGRESS STATUS_REVIEW STATUS_QA STATUS_DONE AFTER_MERGE; do
       grep -qE "^$k=" "$AW_ROOT/.claude/workflow.env" || printf '%s=%s  (default)\n' "$k" "${!k-}"
     done
     ;;
