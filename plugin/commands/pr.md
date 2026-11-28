@@ -9,6 +9,13 @@ Run the full ship workflow. **Arguments:** $ARGUMENTS
 
 Config values come from `aw-config <KEY>` (e.g. `aw-config DEFAULT_BRANCH`); `aw-config` alone lists them all.
 
+## 0. Has a person watched the e2e?
+
+If this branch adds or changes e2e specs (under `aw-config E2E_DIR`, default `e2e`), `SESSION.md` must
+have an `E2E watched … Confirmed by the user.` line from `/watch-e2e` for them. Check this before step 1
+deletes the file. If it's missing, stop and offer to run `/watch-e2e` now. Go on without it only when
+the user says so for this PR, and say in the PR description that the e2e wasn't watched.
+
 ## 1. Clean up session artefacts
 
 - If `SESSION.md` exists: read it back, list the docs it says need updating and update them now, then

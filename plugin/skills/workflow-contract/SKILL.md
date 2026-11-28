@@ -24,6 +24,7 @@ Ticket -> Refine -> Pick up -> Branch -> Test -> Code -> Gates -> PR -> Review -
 | Shape a ticket  | `/refine <ticket>`                      | Questions, ranked approaches, conclusions posted to the ticket                          |
 | Start work      | `/start <ticket> [--stay] [--qa]`      | Assign, In Progress, read everything, branch, seed SESSION.md                          |
 | Log ad-hoc work | `/capture`                              | Record what this session did as a ticket (+ commit)                                  |
+| Watch the e2e   | `/watch-e2e [spec…] [--ui]`             | Run only this ticket's e2e specs in a visible browser; the user confirms before commit  |
 | Ship            | `/push` or `/pr [--watch]`              | Full verify, commit, push, PR from the template, self-review, ticket to Review          |
 | Untracked fix   | `/ship-chore`                             | Small tooling/config PR from a temporary worktree; current branch untouched             |
 | Review others   | `/review <pr>`                          | Review against the standards below, then a formal GitHub verdict                        |
