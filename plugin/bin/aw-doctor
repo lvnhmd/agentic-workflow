@@ -162,7 +162,7 @@ if [ "$OFFLINE" -eq 0 ] && [ -f "$AW_ROOT/.claude/workflow.env" ]; then
         if [ -z "$statuses" ]; then
           record fail "Jira project" "can't read statuses of project $TICKET_PREFIX — check TICKET_PREFIX and your access"
         else
-          for s in "$STATUS_IN_PROGRESS" "$STATUS_REVIEW" "$STATUS_QA" "$STATUS_DONE"; do
+          for s in ${STATUS_READY:+"$STATUS_READY"} "$STATUS_IN_PROGRESS" "$STATUS_REVIEW" "$STATUS_QA" "$STATUS_DONE"; do
             if grep -qixF "$s" <<<"$statuses"; then record ok "Jira status: $s"
             else record fail "Jira status: $s" "not in project $TICKET_PREFIX; available: $(tr '\n' ',' <<<"$statuses" | sed 's/,$//; s/,/, /g') — fix STATUS_* in workflow.env"; fi
           done

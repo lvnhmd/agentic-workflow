@@ -128,7 +128,7 @@ gh pr view <n> --json mergeable,mergeStateStatus,statusCheckRollup,reviews
 
 If both: ask **Q1** "Checks are green and the PR has its approval. Merge it?" (skipped with `--watch`) and
 **Q2** "After merging, the ticket should: 1) move to Done, 2) move to QA and be assigned to <QA owner>,
-3) stay as it is?". Resolve the QA owner first: `aw-tracker resolve-user "$(aw-config QA_ASSIGNEE_QUERY)"`
+3) stay as it is?". When `aw-config AFTER_MERGE` is `qa`, skip Q2 and take option 2. Resolve the QA owner first: `aw-tracker resolve-user "$(aw-config QA_ASSIGNEE_QUERY)"`
 and name the person; if it's unset or ambiguous, say so and ask who.
 
 Merge with a merge commit (squash breaks stacked PR chains): `gh pr merge <n> --merge --delete-branch`.

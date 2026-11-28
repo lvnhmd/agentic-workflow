@@ -38,7 +38,8 @@ the user says so for this PR, and say in the PR description that the e2e wasn't 
 `gh pr create` using `.github/pull_request_template.md`, every section filled:
 
 - Title under 70 characters, starting with the ticket key.
-- Ticket link (`aw-tracker url <key>`; for GitHub issues write `Closes #<n>`).
+- Ticket link (`aw-tracker url <key>`). For GitHub issues write `Closes #<n>`, unless `aw-config AFTER_MERGE`
+  is `qa`: then write `Refs #<n>`, so merging leaves the issue open for QA.
 - Summary, test evidence (which tests, what you ran, screenshots for UI), risk and rollback.
 - **Stacked PR** (base is not the default branch): put this at the very top of the body:
 

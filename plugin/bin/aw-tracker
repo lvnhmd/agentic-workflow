@@ -314,7 +314,8 @@ gh_board_warn() {
 # The board column for a workflow status: BOARD_COLUMN_<STATUS> when set, else the status itself.
 gh_board_column() {
   local s; s="$(aw_slug "$1")"
-  if [ "$s" = "$(aw_slug "$STATUS_IN_PROGRESS")" ] && [ -n "${BOARD_COLUMN_IN_PROGRESS:-}" ]; then echo "$BOARD_COLUMN_IN_PROGRESS"
+  if [ -n "${STATUS_READY:-}" ] && [ "$s" = "$(aw_slug "$STATUS_READY")" ] && [ -n "${BOARD_COLUMN_READY:-}" ]; then echo "$BOARD_COLUMN_READY"
+  elif [ "$s" = "$(aw_slug "$STATUS_IN_PROGRESS")" ] && [ -n "${BOARD_COLUMN_IN_PROGRESS:-}" ]; then echo "$BOARD_COLUMN_IN_PROGRESS"
   elif [ "$s" = "$(aw_slug "$STATUS_REVIEW")" ] && [ -n "${BOARD_COLUMN_REVIEW:-}" ]; then echo "$BOARD_COLUMN_REVIEW"
   elif [ "$s" = "$(aw_slug "$STATUS_QA")" ] && [ -n "${BOARD_COLUMN_QA:-}" ]; then echo "$BOARD_COLUMN_QA"
   elif [ "$s" = "$(aw_slug "$STATUS_DONE")" ] && [ -n "${BOARD_COLUMN_DONE:-}" ]; then echo "$BOARD_COLUMN_DONE"
