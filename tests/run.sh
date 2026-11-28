@@ -36,7 +36,11 @@ check "every aw-* helper the commands mention exists in bin/" '[ -z "$missing_bi
 check "no command still calls the old in-repo scripts" '! grep -rqE "scripts/agentic/(tracker|ci)\.sh|aw_load_config" "$PL/commands" "$PL/skills" "$PL/agents"'
 check "repo copy of lib.sh matches the plugin's" 'cmp -s "$PL/lib/lib.sh" "$PL/project-template/scripts/agentic/lib.sh"'
 check "review standards live in their own skill, not the contract" '! grep -q "## Verdict" "$PL/skills/workflow-contract/SKILL.md" && grep -q "## Verdict" "$PL/skills/review-standards/SKILL.md"'
-missing_load="$(for c in start refine capture push pr ship-chore review address-review fix-ci qa-feedback; do grep -q "workflow-contract" "$PL/commands/$c.md" || echo "$c"; done)"
+check "/watch-e2e never commits, stages or pushes" '! grep -qE "git (commit|add|push)" "$PL/commands/watch-e2e.md"'
+check "/pr checks for a watched e2e before it deletes SESSION.md" 'awk "/^## 0\\./{a=1} /^## 1\\./{if(a)ok=1} END{exit !ok}" "$PL/commands/pr.md" && grep -q "E2E watched" "$PL/commands/pr.md"'
+check "workflow.env template declares E2E_CMD and E2E_DIR" 'grep -q "^E2E_CMD=" "$PL/project-template/dot-claude/workflow.env" && grep -q "^E2E_DIR=" "$PL/project-template/dot-claude/workflow.env"'
+check "VERSION matches plugin.json" '[ "$(cat "$KIT/VERSION")" = "$(jq -r .version "$PL/.claude-plugin/plugin.json")" ]'
+missing_load="$(for c in start watch-e2e refine capture push pr ship-chore review address-review fix-ci qa-feedback; do grep -q "workflow-contract" "$PL/commands/$c.md" || echo "$c"; done)"
 check "every lifecycle command loads the workflow-contract skill" '[ -z "$missing_load" ]'
 
 echo "== installer"

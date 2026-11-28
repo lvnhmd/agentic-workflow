@@ -10,7 +10,7 @@ keep changing it as I learn, so treat it as a working setup rather than a finish
 [Install](#install) · [Configure](#configure) · [Extend](#extend-it-for-a-project)
 
 ```
-Ticket → /refine → /start → test-first code → hooks + gates → /pr → review → /address-review → merge → /qa-feedback
+Ticket → /refine → /start → test-first code → /watch-e2e → hooks + gates → /pr → review → /address-review → merge → /qa-feedback
 ```
 
 ## Install in 30 seconds
@@ -58,7 +58,7 @@ The **plugin** carries everything that's the same in every project and updates i
 | Lives in the plugin (`plugin/`) | Lives in each repo (written by `/init`) |
 | ------------------------------- | --------------------------------------- |
 | Workflow contract, loaded at session start | `CLAUDE.md` — project overview, repo map, what to read, project rules |
-| 16 commands: `/refine` `/start` `/capture` `/push` `/pr` `/ship-chore` `/review` `/address-review` `/fix-ci` `/qa-feedback` `/nightly-check` `/dependabot-review` `/morning` `/main` `/init` `/doctor` | `.claude/workflow.env` — tracker, ticket prefix, CI, status names, formatters, app URL |
+| 17 commands: `/refine` `/start` `/watch-e2e` `/capture` `/push` `/pr` `/ship-chore` `/review` `/address-review` `/fix-ci` `/qa-feedback` `/nightly-check` `/dependabot-review` `/morning` `/main` `/init` `/doctor` | `.claude/workflow.env` — tracker, ticket prefix, CI, status names, formatters, app URL |
 | Agents: `worker` (Haiku), `advisor` (Opus), `adversary` (security), `tdd-critic` | `.claude/verify-steps` — the local mirror of CI (fast tier on push, full before PR) |
 | Skills: `review-standards`, `run`, `assign-epic` | `.claude/settings.json` — enables the plugin for the team, permission allow/deny lists |
 | Hooks: block destructive commands, format each edit, docs-sync reminder, contract + setup warnings at start | `.githooks/` + `scripts/agentic/` — pre-commit / pre-push gates, `verify.sh`, ADR sync check |
@@ -134,7 +134,7 @@ Secrets go in the git-ignored `.env` (template: `.env.workflow.example`): `JIRA_
 ## Develop the kit
 
 ```bash
-bash tests/run.sh      # 119 checks: manifests, installer, update/merge, every hook rule, session start,
+bash tests/run.sh      # 125 checks: manifests, installer, update/merge, every hook rule, session start,
                        # git hooks, verify, aw-config, aw-doctor, tracker and CI adapters (stubbed)
 claude --plugin-dir ./plugin   # try local changes without reinstalling
 ```
