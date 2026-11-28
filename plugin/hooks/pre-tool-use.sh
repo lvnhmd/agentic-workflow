@@ -38,6 +38,33 @@ RE_SUDO='(^|[;&|[:space:]])sudo[[:space:]]'
 RE_CURL_SH='(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z)?sh([[:space:]]|$)'
 RE_CAT_ENV='(cat|less|more|head|tail|bat|nl)[[:space:]]+([^|;&]*[[:space:]/])?\.env([[:space:]]|$)'
 
+# The repo a command acts on: the directory of a leading `cd <dir> &&`, else the hook's own cwd.
+command_dir() {
+  local c="$1" d
+  d="$(sed -nE 's/^[[:space:]]*cd[[:space:]]+("([^"]+)"|'"'"'([^'"'"']+)'"'"'|([^[:space:];&|]+))[[:space:]]*&&.*/\2\3\4/p' <<<"$c")"
+  d="${d/#\~/$HOME}"
+  printf '%s' "${d:-$PWD}"
+}
+
+# Prints the branches a `git branch -D` in the command would delete whose tips aren't on any
+# remote-tracking ref. Anything it can't resolve counts as unsafe, so the guard fails closed.
+branch_d_unsafe() {
+  local c="$1" dir names b tip out=""
+  dir="$(command_dir "$c")"
+  names="$(grep -oE 'git[[:space:]]+branch[[:space:]]+(-D|--delete[[:space:]]+--force|--force[[:space:]]+--delete)([[:space:]]+[^[:space:];&|<>]+)+' <<<"$c" |
+    sed -E 's/^git[[:space:]]+branch[[:space:]]+(-D|--delete[[:space:]]+--force|--force[[:space:]]+--delete)//' | tr -s ' \t' '\n' | grep -vE '^(-|[0-9]*$)' || true)"
+  [ -n "$names" ] || { echo "a branch"; return; }
+  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || { echo "a branch"; return; }
+  while IFS= read -r b; do
+    [ -n "$b" ] || continue
+    tip="$(git -C "$dir" rev-parse --verify -q "refs/heads/$b" 2>/dev/null)"
+    if [ -z "$tip" ] || [ -z "$(git -C "$dir" for-each-ref --count=1 --contains "$tip" refs/remotes 2>/dev/null)" ]; then
+      out="${out:+$out, }'$b'"
+    fi
+  done <<<"$names"
+  printf '%s' "$out"
+}
+
 check_bash() {
   local c="$1"
 
@@ -71,8 +98,13 @@ check_bash() {
     decide ask "This discards changes across the whole working tree, which may include other agents' work. Restore specific files instead, or confirm."
   fi
 
+  # Force-deleting a branch only loses work when its commits exist nowhere else. A branch whose tip is
+  # on a remote (pushed, or merged into a pushed branch) goes through without a prompt.
   if [[ "$c" =~ $RE_BRANCH_D ]]; then
-    decide ask "Force-deleting a branch. Confirm this is intentional."
+    local unsafe; unsafe="$(branch_d_unsafe "$c")"
+    if [ -n "$unsafe" ]; then
+      decide ask "Force-deleting $unsafe: its commits aren't on any remote, so they'd be lost. Confirm this is intentional."
+    fi
   fi
 
   # Schema changes must travel with a migration.

@@ -9,7 +9,9 @@ allowed-tools: Bash(git status:*), Bash(git branch:*), Bash(git checkout:*), Bas
 - Current branch: !`git branch --show-current`
 - Uncommitted changes: !`git status --porcelain`
 
-Follow this decision tree exactly. `<default>` is the default branch above.
+Follow this decision tree exactly. `<default>` is the default branch above. Delete with `git branch -d`
+and run each step as its own command; never chain `-d … || git branch -D …`. If `-d` refuses, say why and
+ask before using `-D`. The guard lets `-D` through without a prompt only when the branch is already on a remote.
 
 1. **Uncommitted changes** → stop: "`<branch>` has work that isn't committed. Commit, stash or discard
    them before switching." Nothing else.
